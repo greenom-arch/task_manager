@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mesima</title>
+<meta name="claude:search" content="A personal task manager in Hebrew with an Eisenhower matrix, a daily hour-grid planner with a drag-in task bank, routines with period counters, a focus timer and two-way Google Calendar sync. Installs as a desktop app with global quick-add hotkeys and a tray icon. Similar to Sunsama, TickTick or Todoist.">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["shortcuts", "menu-bar", "notifications"]}</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="top">
+  <div class="brand"><span class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b>משימה</b></div>
+  <form id="qa" autocomplete="off">
+    <input id="qaInput" placeholder="הוספה מהירה: לשלם חשמל #בית !1 מחר 14:00 30ד" aria-label="הוספה מהירה">
+    <div id="qaChips" class="chips" aria-live="polite"></div>
+  </form>
+  <div class="topbtns">
+    <button type="button" id="syncBadge" class="badge" data-act="sync-now" title="סנכרון יומן">יומן: —</button>
+    <button type="button" data-act="palette" title="פלטת פקודות (Ctrl+K)">Ctrl+K</button>
+    <button type="button" data-act="help" title="קיצורי מקלדת (?)">?</button>
+    <button type="button" id="trayBtn" data-act="to-tray" title="מזעור למגש" hidden>למגש</button>
+    <button type="button" id="installBtn" data-act="install" hidden>התקנה כאפליקציה</button>
+  </div>
+</header>
+<nav id="nav" aria-label="מסכים">
+  <button data-view="day">היום</button>
+  <button data-view="week">שבוע</button>
+  <button data-view="inbox">Inbox <span id="inboxCount" class="cnt"></span></button>
+  <button data-view="matrix">מטריצה</button>
+  <button data-view="cats">קטגוריות</button>
+  <button data-view="routines">שגרות</button>
+  <button data-view="settings">הגדרות</button>
+</nav>
+<div id="banner" hidden></div>
+<main id="main" tabindex="-1"><p class="loading">טוען…</p></main>
+<div id="modal" class="modal" hidden><div class="sheet" role="dialog" aria-modal="true"></div></div>
+<div id="focus" class="focus" hidden></div>
+<div id="toasts" aria-live="polite"></div>
+<script src="logic.js"></script>
+<script src="selftest.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

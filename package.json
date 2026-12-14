@@ -1,0 +1,10 @@
+{
+  "name": "mesima",
+  "version": "0.1.1-alpha",
+  "private": true,
+  "description": "Personal task manager published as a Claude artifact (see CLAUDE.md)",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "serve": "npx --yes http-server app -p 8765 -c-1"
+  }
+}
