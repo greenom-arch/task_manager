@@ -12,9 +12,10 @@ const COLS = ['tasks', 'lists', 'tags', 'routines', 'syncmap', 'outbox', 'focusl
 const QNAMES = { 1: 'חשוב ודחוף', 2: 'חשוב, לא דחוף', 3: 'דחוף, לא חשוב', 4: 'לא חשוב ולא דחוף' };
 const QHINT = { 1: 'לעשות עכשיו', 2: 'לתכנן', 3: 'לקצר או להאציל', 4: 'לוותר' };
 const DURS = [15, 30, 45, 60, 90];
-const HOUR_START = 6, HOUR_END = 24, SNAP = 15;
+let HOUR_START = 7, HOUR_END = 21; const SNAP = 15;
 const DEFAULT_SETTINGS = {
-  schemaVersion: SCHEMA, work: { start: '09:00', end: '18:00' },
+  schemaVersion: SCHEMA, work: { start: '07:00', end: '21:00' },
+  reminders: { byDefault: false, minutes: 10 },
   hotkeys: { quickAdd: 'Ctrl+Shift+Space', focus: 'Ctrl+Shift+F8', today: 'Ctrl+Shift+F9' },
   cal: { enabled: false, tasksCalendarId: '', readCalendarIds: [], paused: false },
   pomodoro: false, notifyStart: true, lastOpenDay: '', hourHeight: 48
@@ -24,7 +25,19 @@ const CAL = 'Google Calendar';
 // ====================== state ======================
 const S = { tasks: {}, lists: {}, tags: {}, routines: {}, syncmap: {}, outbox: {}, focuslog: {}, meta: {},
   view: 'day', day: today(), sel: null, catSel: null, ghost: null, ready: false, mode: 'loading', search: '' };
-const settings = () => Object.assign({}, DEFAULT_SETTINGS, (S.meta.settings && S.meta.settings.v) || {});
+const settings = () => {
+  const st = Object.assign({}, DEFAULT_SETTINGS, (S.meta.settings && S.meta.settings.v) || {});
+  // alpha 0.1 shipped a 09:00-18:00 default; Omer chose a 07:00-21:00 day (2026-12-15)
+  if (st.work && st.work.start === '09:00' && st.work.end === '18:00' && !st.workChosen) st.work = DEFAULT_SETTINGS.work;
+  st.reminders = Object.assign({}, DEFAULT_SETTINGS.reminders, st.reminders || {});
+  return st;
+};
+function syncHours() {
+  const w = settings().work, a = parseInt(w.start, 10), b = w.end.split(':');
+  const e = +b[0] + (+b[1] > 0 ? 1 : 0);
+  if (a >= 0 && e > a && e <= 24) { HOUR_START = a; HOUR_END = e; }
+}
+const reminderMin = t => L.reminderMinutes(t, settings().reminders);
 const tasksArr = () => Object.values(S.tasks);
 const listName = id => (S.lists[id] && S.lists[id].name) || '';
 const listColor = id => (S.lists[id] && S.lists[id].color) || '';
@@ -131,7 +144,7 @@ function afterPut(col, obj) { if (col === 'tasks') Sync.markDirty(obj.id); }
 // ====================== task helpers ======================
 function newTask(p) {
   const t = Object.assign({ id: L.uid(), title: '', notes: '', listId: null, tagIds: [], important: false, urgent: false, deadline: null,
-    durationMin: 30, status: 'inbox', scheduledStart: null, deferCount: 0, subtasks: [], recurrence: null, private: false, createdAt: Date.now(), updatedAt: Date.now(), completedAt: null }, p);
+    durationMin: 30, status: 'inbox', scheduledStart: null, deferCount: 0, subtasks: [], recurrence: null, private: false, reminder: null, createdAt: Date.now(), updatedAt: Date.now(), completedAt: null }, p);
   return t;
 }
 function ensureList(api, name) {
@@ -196,6 +209,7 @@ function fmtTime(s) { return s ? s.slice(11, 16) : ''; }
 let rq = 0;
 function scheduleRender() { if (rq) return; rq = requestAnimationFrame(() => { rq = 0; render(); }); }
 function render() {
+  syncHours();
   const ae = document.activeElement;
   if (ae && $('#main').contains(ae) && /INPUT|TEXTAREA|SELECT/.test(ae.tagName)) { ae.addEventListener('blur', scheduleRender, { once: true }); return; }
   $$('#nav button').forEach(b => b.setAttribute('aria-current', b.dataset.view === S.view ? 'page' : 'false'));
@@ -234,7 +248,8 @@ function vDay() {
   const load = L.dayLoad(day, evs, tasksArr(), st.work);
   const pct = load.freeMin ? Math.min(100, Math.round(load.taskMin / load.freeMin * 100)) : 100;
   const hours = []; for (let h = HOUR_START; h < HOUR_END; h++) hours.push('<div class="hr" data-h="' + h + '"><b>' + L.pad(h) + ':00</b></div>');
-  const y = s => ((s.getHours() + s.getMinutes() / 60) - HOUR_START) * hh;
+  const maxY = (HOUR_END - HOUR_START) * hh;
+  const y = s => Math.max(0, Math.min(maxY - 18, ((s.getHours() + s.getMinutes() / 60) - HOUR_START) * hh));
   const d0 = L.parseLocal(day);
   const blocks = [];
   evs.filter(e => !e.allDay).forEach(e => {
@@ -255,7 +270,7 @@ function vDay() {
     blocks.push('<div class="blk ghost" style="top:' + y(s) + 'px;height:' + (p.durationMin / 60 * hh) + 'px">' + esc(fmtTime(p.start) + ' ' + t.title) + (p.chunk ? ' (חלק)' : '') + '</div>');
   });
   let nowLine = '';
-  if (day === today()) { const n = now(); if (n.getHours() >= HOUR_START) nowLine = '<div class="nowline" style="top:' + y(n) + 'px"></div>'; }
+  if (day === today()) { const n = now(); if (n.getHours() >= HOUR_START && n.getHours() < HOUR_END) nowLine = '<div class="nowline" style="top:' + y(n) + 'px"></div>'; }
   const allday = evs.filter(e => e.allDay).map(e => '<span>' + esc(e.title) + '</span>').join('');
   const bank = L.bankSort(tasksArr(), now());
   const groups = [1, 2, 3, 4].map(q => {
@@ -373,12 +388,15 @@ function vSettings() {
   const cals = Sync.calendars;
   const calOpts = (sel, writable) => cals.filter(c => !writable || /owner|writer/.test(c.accessRole || 'owner')).map(c => '<option value="' + esc(c.id) + '"' + (sel === c.id ? ' selected' : '') + '>' + esc(c.summary || c.id) + (c.primary ? ' (ראשי)' : '') + '</option>').join('');
   return '<h2>הגדרות</h2>' +
-    '<div class="sect panel"><h3>שעות עבודה</h3><form class="form" data-form="work"><label>התחלה</label><input type="time" name="start" value="' + esc(st.work.start) + '"><label>סיום</label><input type="time" name="end" value="' + esc(st.work.end) + '"><label>גובה שעה בתכנון</label><input type="number" name="hh" min="32" max="120" value="' + st.hourHeight + '"><span></span><button class="pri">שמירה</button></form></div>' +
+    '<div class="sect panel"><h3>שעות היום</h3><p class="small muted">כל השעות האלה נחשבות זמן פנוי לתכנון, חוץ מאירועים ביומן ומשימות שכבר קבעת.</p><form class="form" data-form="work"><label>תחילת היום</label><input type="time" name="start" value="' + esc(st.work.start) + '"><label>סוף היום</label><input type="time" name="end" value="' + esc(st.work.end) + '"><label>גובה שעה בתכנון</label><input type="number" name="hh" min="32" max="120" value="' + st.hourHeight + '"><span></span><button class="pri">שמירה</button></form></div>' +
     '<div class="sect panel"><h3>Google Calendar</h3><p class="small muted">האפליקציה כותבת רק ליומן המשימות שתבחר, וקוראת את היומנים המסומנים כזמן תפוס. מומלץ ליצור ב-Google Calendar יומן נפרד בשם "משימות" ולבחור בו.</p>' +
     '<div class="row"><button data-act="cal-load">טען רשימת יומנים</button><span class="small">' + esc(Sync.statusText()) + '</span></div>' +
     (cals.length ? '<form class="form" data-form="cal" style="margin-top:10px"><label>יומן משימות (כתיבה)</label><select name="tasks"><option value="">בחר…</option>' + calOpts(st.cal.tasksCalendarId, true) + '</select>' +
       '<label>יומנים לקריאה</label><div>' + cals.map(c => '<label class="row small"><input type="checkbox" name="read" value="' + esc(c.id) + '"' + (st.cal.readCalendarIds.includes(c.id) ? ' checked' : '') + '> ' + esc(c.summary || c.id) + '</label>').join('') + '</div>' +
       '<label>סנכרון</label><label class="row"><input type="checkbox" name="enabled"' + (st.cal.enabled ? ' checked' : '') + '> פעיל</label><span></span><button class="pri">שמירה</button></form>' : '') +
+    '<form class="form" data-form="reminders" style="margin-top:10px"><label>תזכורת של גוגל</label><label class="row"><input type="checkbox" name="byDefault"' + (st.reminders.byDefault ? ' checked' : '') + '> להוסיף כברירת מחדל לכל משימה שנכנסת ליומן</label>' +
+      '<label>כמה זמן לפני</label><div class="row"><input type="number" name="minutes" min="0" max="1440" value="' + st.reminders.minutes + '" style="width:90px"> דק׳</div><span></span><button>שמירה</button></form>' +
+    '<p class="small muted">אפשר לשנות לכל משימה בנפרד בחלון העריכה.</p>' +
     '<div class="row small" style="margin-top:8px"><button data-act="sync-now">סנכרן עכשיו</button><button data-act="sync-pause">' + (st.cal.paused ? 'חידוש סנכרון' : 'השהיית סנכרון') + '</button><span class="muted">בתור: ' + Object.keys(S.outbox).length + '</span></div></div>' +
     '<div class="sect panel"><h3>קיצורים גלובליים (כשהאפליקציה ברקע)</h3><p class="small muted">ב-Windows: Ctrl+Shift או Alt+Shift ועוד מקש. Alt+Shift מחליף שפת מקלדת, לכן עדיף Ctrl+Shift.</p><form class="form" data-form="hotkeys">' +
     '<label>הוספה מהירה</label><input name="quickAdd" value="' + esc(st.hotkeys.quickAdd) + '"><label>התחלת פוקוס</label><input name="focus" value="' + esc(st.hotkeys.focus) + '"><label>פתיחת היום</label><input name="today" value="' + esc(st.hotkeys.today) + '"><span></span><button class="pri">שמירה והפעלה</button></form>' +
@@ -414,6 +432,7 @@ function openEditor(id) {
     '<label>חזרה</label><div class="row"><select name="rfreq"><option value="">ללא</option><option value="daily"' + (rec.freq === 'daily' ? ' selected' : '') + '>יומית</option><option value="weekly"' + (rec.freq === 'weekly' ? ' selected' : '') + '>שבועית</option><option value="monthly"' + (rec.freq === 'monthly' ? ' selected' : '') + '>חודשית</option></select>' +
     '<span>כל</span><input name="rint" type="number" min="1" value="' + (rec.interval || 1) + '" style="width:60px"><select name="rmode"><option value="due"' + (rec.mode !== 'done' ? ' selected' : '') + '>מתאריך היעד</option><option value="done"' + (rec.mode === 'done' ? ' selected' : '') + '>מיום הביצוע</option></select></div>' +
     '<label>ביומן</label><label class="row small"><input type="checkbox" name="private"' + (t.private ? ' checked' : '') + '> להציג ביומן רק "עסוק" (בלי שם המשימה)</label>' +
+    '<label>תזכורת בגוגל</label><select name="reminder">' + [['', 'ברירת מחדל (' + (settings().reminders.byDefault ? settings().reminders.minutes + ' דק׳' : 'בלי') + ')'], ['0', 'בלי תזכורת'], ['5', '5 דק׳ לפני'], ['10', '10 דק׳ לפני'], ['15', '15 דק׳ לפני'], ['30', '30 דק׳ לפני'], ['60', 'שעה לפני'], ['1440', 'יום לפני']].map(o => '<option value="' + o[0] + '"' + (String(t.reminder == null ? '' : t.reminder) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>' +
     '<label>הערות</label><textarea name="notes">' + esc(t.notes || '') + '</textarea>' +
     '<label>תתי-משימות</label><div>' + (t.subtasks || []).map((s, i) => '<label class="row small"><input type="checkbox" name="sub' + i + '"' + (s.done ? ' checked' : '') + '> <input name="subt' + i + '" value="' + esc(s.t) + '" style="flex:1"></label>').join('') + '<input name="subnew" placeholder="תת-משימה חדשה + Enter" style="width:100%"></div>' +
     '</div><div class="row" style="margin-top:12px"><button class="pri">שמירה</button><button type="button" data-act="focus-task" data-id="' + t.id + '">פוקוס</button>' + (t.scheduledStart ? '<button type="button" data-act="unschedule" data-id="' + t.id + '">ביטול שיבוץ</button>' : '') +
@@ -434,7 +453,7 @@ function saveEditor(form) {
       durationMin: Math.max(5, +f.get('durationMin') || 30), deadline: f.get('deadline') || null, scheduledStart,
       status: t.status === 'done' || t.status === 'archived' ? t.status : scheduledStart ? 'scheduled' : (t.status === 'scheduled' ? 'backlog' : t.status),
       recurrence: freq ? { freq, interval: Math.max(1, +f.get('rint') || 1), mode: f.get('rmode') || 'due' } : null,
-      private: !!f.get('private'), notes: String(f.get('notes') || ''), subtasks: subs
+      private: !!f.get('private'), reminder: f.get('reminder') === '' || f.get('reminder') == null ? null : +f.get('reminder'), notes: String(f.get('notes') || ''), subtasks: subs
     }));
   });
   if (sn) openEditor(id); else closeModal();
@@ -633,7 +652,7 @@ const Sync = {
   },
   desired(t) {
     if (!t || !t.scheduledStart || t.status === 'archived') return null;
-    const p = L.pushPayload(t, listName(t.listId));
+    const p = L.pushPayload(t, listName(t.listId), { reminderMin: reminderMin(t) });
     if (t.private) p.summary = 'עסוק';
     return p;
   },
@@ -952,7 +971,8 @@ document.addEventListener('submit', e => {
   if (k === 'mergelist') { const to = fd.get('to'); const l = S.lists[id]; tx('מוזג: ' + l.name, api => { tasksArr().filter(t => t.listId === id).forEach(t => api.put('tasks', Object.assign(clone(t), { listId: to }))); api.put('lists', Object.assign(clone(l), { archived: true })); }); S.catSel = to; return closeModal(); }
   if (k === 'newroutine') { const r = { id: L.uid(), title: String(fd.get('title')).trim(), target: Math.max(1, +fd.get('target') || 1), unit: String(fd.get('unit') || ''), period: fd.get('period'), every: Math.max(1, +fd.get('every') || 1), count: 0, history: [], order: Object.keys(S.routines).length, createdAt: Date.now() }; if (!r.title) return; tx('שגרה נוספה: ' + r.title, api => api.put('routines', L.rollRoutine(r, now()))); return; }
   if (k === 'editroutine') { const r = S.routines[id]; tx('שגרה עודכנה', api => api.put('routines', Object.assign(clone(r), { title: String(fd.get('title')).trim() || r.title, target: Math.max(1, +fd.get('target') || r.target), unit: String(fd.get('unit') || '') }))); return closeModal(); }
-  if (k === 'work') return saveSettings({ work: { start: fd.get('start') || '09:00', end: fd.get('end') || '18:00' }, hourHeight: Math.max(32, Math.min(120, +fd.get('hh') || 48)) });
+  if (k === 'work') return saveSettings({ workChosen: true, work: { start: fd.get('start') || '07:00', end: fd.get('end') || '21:00' }, hourHeight: Math.max(32, Math.min(120, +fd.get('hh') || 48)) });
+  if (k === 'reminders') { saveSettings({ reminders: { byDefault: !!fd.get('byDefault'), minutes: Math.max(0, Math.min(1440, Math.round(+fd.get('minutes') || 0))) } }, 'התזכורות עודכנו'); setTimeout(() => tasksArr().forEach(t => Sync.markDirty(t.id)), 0); return; }
   if (k === 'cal') { const c = Object.assign({}, settings().cal, { tasksCalendarId: fd.get('tasks') || '', readCalendarIds: fd.getAll('read'), enabled: !!fd.get('enabled') }); if (c.enabled && !c.tasksCalendarId) return toast('בחר יומן משימות'); saveSettings({ cal: c }, 'הגדרות יומן נשמרו'); Sync.rangeKey = ''; Sync.status = c.enabled ? 'idle' : 'off'; Sync.rewatch(); if (c.enabled) tasksArr().forEach(t => Sync.markDirty(t.id)); Sync.loop(); return; }
   if (k === 'hotkeys') { const hk = { quickAdd: String(fd.get('quickAdd')).trim(), focus: String(fd.get('focus')).trim(), today: String(fd.get('today')).trim() }; const bad = Object.values(hk).map(a => a && L.validAccelerator(a, Desk.platform || 'win32')).filter(Boolean); if (bad.length) return toast(bad[0]); const vals = Object.values(hk).filter(Boolean); if (new Set(vals).size !== vals.length) return toast('שני קיצורים זהים'); saveSettings({ hotkeys: hk }, 'קיצורים נשמרו'); setTimeout(() => Desk.registerAll(), 50); return; }
   if (k === 'import') { try { const j = JSON.parse(fd.get('j')); if (j.app !== 'mesima') throw new Error('not a backup'); let n = 0; tx('ייבוא גיבוי', api => { ['tasks', 'lists', 'tags', 'routines', 'focuslog'].forEach(c => Object.values(j[c] || {}).forEach(o => { if (o && o.id) { api.put(c, o); n++; } })); }); toast('יובאו ' + n + ' פריטים'); closeModal(); } catch (err) { toast('JSON לא תקין: ' + err.message); } }

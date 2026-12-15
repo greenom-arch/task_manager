@@ -20,11 +20,12 @@ Product and technical calls made while building the alpha (2026-12-14). Each ent
 14. **Storage.** `db` under the user's private path when opened in Claude; `localStorage` fallback with a visible banner when opened elsewhere (browser preview).
 15. **Focus mode does not block anything.** Fullscreen timer, pause, +5, done, optional Pomodoro 25/5, logs minutes per day. Esc exits and logs the partial session.
 
-## Open (for Omer)
+16. **Day is 07:00–21:00, all of it plannable** (Omer, 2026-12-15). Replaces the assumed 09:00–18:00 work window. Free time = day minus calendar events and scheduled tasks; Omer blocks other time himself. Grid shows the same span; editable in Settings → שעות היום.
+17. **Google reminders per task** (Omer, 2026-12-15). Settings hold the default (on/off + minutes, default off, 10 min). Each task can follow the default, turn it off, or pick 5/10/15/30/60/1440 minutes. Sent as a single `popup` override reminder; `useDefaultReminders` is always false so the calendar's own defaults never sneak in.
+18. **Week starts on Sunday** (Omer confirmed, 2026-12-15).
+19. **No auto-start at login** (Omer, 2026-12-15): he opens the app himself.
 
-1. **Auto-start at Windows login.** Not available to artifacts today. Workaround: pin the installed app to the taskbar / Startup folder shortcut, if the installer creates one. Decide if this matters enough to revisit Tauri later.
-2. **Reminders on events we create.** Currently `notificationLevel: NONE` and no Google reminders, because the app shows its own notification at task start. Want Google reminders instead (phone)?
-3. **Week starts on Sunday.** Assumed for Israel. Confirm.
-4. **Work hours default 09:00–18:00.** Used for free-time calculation and the suggested plan. Change in Settings.
-5. **Recurring Google events** are read as busy time; we never edit them.
-6. **Mobile.** Works as a narrow layout through the Claude mobile app; no hotkeys/tray. Deeper mobile work only if you use it.
+## Open
+
+1. **Recurring Google events** are read as busy time; we never edit them.
+2. **Mobile.** Works as a narrow layout through the Claude mobile app; no hotkeys/tray. Deeper mobile work only if used.

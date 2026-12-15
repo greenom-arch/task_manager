@@ -201,3 +201,21 @@ test('hotkey validation for Windows', () => {
   assert.ok(L.validAccelerator('Ctrl+K', 'win32'));
   assert.ok(L.validAccelerator('Ctrl+Shift+Tab', 'win32'));
 });
+test('google reminder: per task overrides the default', () => {
+  const on = { byDefault: true, minutes: 10 }, off = { byDefault: false, minutes: 10 };
+  assert.equal(L.reminderMinutes({ reminder: null }, on), 10);
+  assert.equal(L.reminderMinutes({ reminder: null }, off), 0);
+  assert.equal(L.reminderMinutes({ reminder: 0 }, on), 0);
+  assert.equal(L.reminderMinutes({ reminder: 30 }, off), 30);
+  const t = { id: 'a', title: 'T', scheduledStart: '2026-12-14T10:00', durationMin: 30, status: 'scheduled' };
+  const p0 = L.pushPayload(t, '', { reminderMin: 0 }), p30 = L.pushPayload(t, '', { reminderMin: 30 });
+  assert.equal(p0.useDefaultReminders, false);
+  assert.deepEqual(p0.overrideReminders, []);
+  assert.deepEqual(p30.overrideReminders, [{ method: 'popup', minutes: 30 }]);
+  assert.notEqual(L.hashPayload(p0), L.hashPayload(p30));
+});
+test('suggest plan uses the whole 07:00-21:00 day by default', () => {
+  const tasks = [{ id: 'x', title: 'x', status: 'backlog', important: true, urgent: true, durationMin: 60, createdAt: 1 }];
+  const plan = L.suggestPlan('2030-01-07', tasks, [], null, new Date(2030, 0, 1));
+  assert.equal(plan[0].start, '2030-01-07T07:00');
+});

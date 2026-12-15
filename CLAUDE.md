@@ -31,5 +31,5 @@ Single-user task manager built as a **Claude artifact installed as a Windows des
 
 ## Testing
 - `#debug` opens the self-test panel (recurrence, routine reset, rollover, sync diff). Keep it green before each publish.
-- `npm test` – 22 Node tests for `logic.js`.
+- `npm test` – 24 Node tests for `logic.js`.
 - Check the page with the artifact emulator skill when available (`desktop` is not emulated; run it with `db,user,ui,mcp`).

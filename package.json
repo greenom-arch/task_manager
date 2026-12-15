@@ -1,6 +1,6 @@
 {
   "name": "mesima",
-  "version": "0.1.1-alpha",
+  "version": "0.2.0-alpha",
   "private": true,
   "description": "Personal task manager published as a Claude artifact (see CLAUDE.md)",
   "scripts": {

@@ -220,7 +220,7 @@
   }
   function clip(a, b, lo, hi) { const s = Math.max(a, lo), e = Math.min(b, hi); return Math.max(0, e - s); }
   function dayLoad(dayStr, events, tasks, work) {
-    work = work || { start: '09:00', end: '18:00' };
+    work = work || { start: '07:00', end: '21:00' };
     const ws = parseLocal(dayStr + 'T' + work.start), we = parseLocal(dayStr + 'T' + work.end);
     const { ev, tk } = intervalsForDay(dayStr, events, tasks);
     const evMin = merged(ev).reduce((a, x) => a + clip(x.s, x.e, ws, we), 0) / 60000;
@@ -245,7 +245,7 @@
   const ceil15 = d => new Date(Math.ceil(d.getTime() / 900000) * 900000);
   function suggestPlan(dayStr, tasks, events, work, now, opts) {
     opts = Object.assign({ buffer: 10, chunk: 60, minChunk: 30 }, opts || {});
-    work = work || { start: '09:00', end: '18:00' };
+    work = work || { start: '07:00', end: '21:00' };
     now = now || new Date();
     let ws = parseLocal(dayStr + 'T' + work.start); const we = parseLocal(dayStr + 'T' + work.end);
     if (dayStr === dstr(now) && now > ws) { ws = new Date(Math.ceil(now.getTime() / 900000) * 900000); }
@@ -325,14 +325,21 @@
     });
     return actions;
   }
-  function pushPayload(task, listName) {
+  // Google reminder for a task: task.reminder null = follow settings, 0 = none, N = minutes before
+  function reminderMinutes(task, rs) {
+    if (task && task.reminder != null && task.reminder !== '') return Math.max(0, +task.reminder || 0);
+    return rs && rs.byDefault ? Math.max(0, +rs.minutes || 0) : 0;
+  }
+  function pushPayload(task, listName, opts) {
     const s = parseLocal(task.scheduledStart);
     const e = addMin(s, task.durationMin || 30);
     const lines = [];
     if (listName) lines.push('רשימה: ' + listName);
     if (task.notes) lines.push(task.notes);
     lines.push(MARK + task.id);
-    return { summary: (task.status === 'done' ? '✓ ' : '') + task.title, startTime: dtstr(s) + ':00', endTime: dtstr(e) + ':00', description: lines.join('\n') };
+    const rm = (opts && opts.reminderMin) || 0;
+    return { summary: (task.status === 'done' ? '✓ ' : '') + task.title, startTime: dtstr(s) + ':00', endTime: dtstr(e) + ':00', description: lines.join('\n'),
+      useDefaultReminders: false, overrideReminders: rm > 0 ? [{ method: 'popup', minutes: rm }] : [] };
   }
   function hashPayload(p) { const s = JSON.stringify(p); let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return String(h); }
   function backoffMs(attempts) { return Math.min(30 * 60000, 5000 * Math.pow(2, attempts)) + Math.floor(Math.random() * 1000); }
@@ -359,6 +366,6 @@
   const api = { pad, dstr, dtstr, parseLocal, parseAny, addDays, addMin, startOfDay, startOfWeek, daysBetween, uid,
     isUrgent, quadrant, flagsForQuadrant, overloadWarning, isOpen, bankSort, parseQuickAdd, nextOccurrence, completeTask,
     periodEnd, alignedStart, rollRoutine, routineProgress, rollover, dayLoad, merged, overlaps, intervalsForDay, suggestPlan,
-    taskIdFromEvent, normEvent, eventLocalStart, eventMinutes, diffPull, pushPayload, hashPayload, backoffMs, validAccelerator, MARK };
+    taskIdFromEvent, normEvent, eventLocalStart, eventMinutes, diffPull, pushPayload, reminderMinutes, hashPayload, backoffMs, validAccelerator, MARK };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Logic = api;
 })(typeof window !== 'undefined' ? window : globalThis);
