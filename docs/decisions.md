@@ -24,6 +24,7 @@ Product and technical calls made while building the alpha (2026-12-14). Each ent
 17. **Google reminders per task** (Omer, 2026-12-15). Settings hold the default (on/off + minutes, default off, 10 min). Each task can follow the default, turn it off, or pick 5/10/15/30/60/1440 minutes. Sent as a single `popup` override reminder; `useDefaultReminders` is always false so the calendar's own defaults never sneak in.
 18. **Week starts on Sunday** (Omer confirmed, 2026-12-15).
 19. **No auto-start at login** (Omer, 2026-12-15): he opens the app himself.
+20. **Local-only blocks** (Omer, 2026-12-15). Per task: "בלוק מקומי" in the editor or `L` on a selected task. Default stays synced to Google. A local block creates no event; switching an already-synced task to local deletes its event (it is in `syncmap`, so the delete rule holds). Drawn with a dashed border and a ⌂ mark. Trade-off: local blocks do not show on the phone and get no Google reminder.
 
 ## Open
 

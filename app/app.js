@@ -144,7 +144,7 @@ function afterPut(col, obj) { if (col === 'tasks') Sync.markDirty(obj.id); }
 // ====================== task helpers ======================
 function newTask(p) {
   const t = Object.assign({ id: L.uid(), title: '', notes: '', listId: null, tagIds: [], important: false, urgent: false, deadline: null,
-    durationMin: 30, status: 'inbox', scheduledStart: null, deferCount: 0, subtasks: [], recurrence: null, private: false, reminder: null, createdAt: Date.now(), updatedAt: Date.now(), completedAt: null }, p);
+    durationMin: 30, status: 'inbox', scheduledStart: null, deferCount: 0, subtasks: [], recurrence: null, private: false, reminder: null, localOnly: false, createdAt: Date.now(), updatedAt: Date.now(), completedAt: null }, p);
   return t;
 }
 function ensureList(api, name) {
@@ -186,6 +186,11 @@ function schedule(id, start, dur) {
   const conflicts = L.overlaps(start, d, start.slice(0, 10), allEvents(), tasksArr(), id);
   tx('שובץ: ' + t.title, api => api.put('tasks', Object.assign(clone(t), { scheduledStart: start, durationMin: d, status: t.status === 'done' ? 'done' : 'scheduled' })), { quiet: true });
   if (conflicts.length) toast('חופף ל: ' + conflicts.map(c => c.title || c.summary || '').slice(0, 2).join(', ') + '. שובץ בכל זאת.', [{ t: 'ביטול', f: undo }]);
+}
+function toggleLocal(id) {
+  const t = S.tasks[id]; if (!t) return;
+  const on = !t.localOnly;
+  tx((on ? 'בלוק מקומי (לא בגוגל): ' : 'מסונכרן לגוגל: ') + t.title, api => api.put('tasks', Object.assign(clone(t), { localOnly: on })));
 }
 function unschedule(id) {
   const t = S.tasks[id]; if (!t) return;
@@ -261,7 +266,7 @@ function vDay() {
     const s = L.parseLocal(t.scheduledStart), h = Math.max(18, (t.durationMin || 30) / 60 * hh);
     const c = listColor(t.listId) || ({ 1: '#e5484d', 2: '#2f7de1', 3: '#e8a317', 4: '#8b939f' })[qOf(t)];
     const ss = Sync.stateOf(t.id);
-    blocks.push('<div class="blk tk' + (t.status === 'done' ? ' done' : '') + (S.sel === t.id ? ' sel' : '') + '" data-block="' + t.id + '" style="--c:' + esc(c) + ';top:' + y(s) + 'px;height:' + h + 'px" tabindex="0" title="' + esc(t.title) + '">' +
+    blocks.push('<div class="blk tk' + (t.status === 'done' ? ' done' : '') + (t.localOnly ? ' local' : '') + (S.sel === t.id ? ' sel' : '') + '" data-block="' + t.id + '" style="--c:' + esc(c) + ';top:' + y(s) + 'px;height:' + h + 'px" tabindex="0" title="' + esc(t.title) + '">' +
       '<b>' + esc(fmtTime(t.scheduledStart)) + '</b> ' + esc(t.title) + ' <span class="muted">' + fmtDur(t.durationMin) + '</span>' +
       (ss ? '<span class="st" title="' + esc(ss.t) + '">' + ss.i + '</span>' : '') + '<div class="rs" data-resize="' + t.id + '"></div></div>');
   });
@@ -432,6 +437,7 @@ function openEditor(id) {
     '<label>חזרה</label><div class="row"><select name="rfreq"><option value="">ללא</option><option value="daily"' + (rec.freq === 'daily' ? ' selected' : '') + '>יומית</option><option value="weekly"' + (rec.freq === 'weekly' ? ' selected' : '') + '>שבועית</option><option value="monthly"' + (rec.freq === 'monthly' ? ' selected' : '') + '>חודשית</option></select>' +
     '<span>כל</span><input name="rint" type="number" min="1" value="' + (rec.interval || 1) + '" style="width:60px"><select name="rmode"><option value="due"' + (rec.mode !== 'done' ? ' selected' : '') + '>מתאריך היעד</option><option value="done"' + (rec.mode === 'done' ? ' selected' : '') + '>מיום הביצוע</option></select></div>' +
     '<label>ביומן</label><label class="row small"><input type="checkbox" name="private"' + (t.private ? ' checked' : '') + '> להציג ביומן רק "עסוק" (בלי שם המשימה)</label>' +
+    '<label>גוגל</label><label class="row small"><input type="checkbox" name="localOnly"' + (t.localOnly ? ' checked' : '') + '> בלוק מקומי: להציג רק באפליקציה, בלי ליצור אירוע בגוגל</label>' +
     '<label>תזכורת בגוגל</label><select name="reminder">' + [['', 'ברירת מחדל (' + (settings().reminders.byDefault ? settings().reminders.minutes + ' דק׳' : 'בלי') + ')'], ['0', 'בלי תזכורת'], ['5', '5 דק׳ לפני'], ['10', '10 דק׳ לפני'], ['15', '15 דק׳ לפני'], ['30', '30 דק׳ לפני'], ['60', 'שעה לפני'], ['1440', 'יום לפני']].map(o => '<option value="' + o[0] + '"' + (String(t.reminder == null ? '' : t.reminder) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>' +
     '<label>הערות</label><textarea name="notes">' + esc(t.notes || '') + '</textarea>' +
     '<label>תתי-משימות</label><div>' + (t.subtasks || []).map((s, i) => '<label class="row small"><input type="checkbox" name="sub' + i + '"' + (s.done ? ' checked' : '') + '> <input name="subt' + i + '" value="' + esc(s.t) + '" style="flex:1"></label>').join('') + '<input name="subnew" placeholder="תת-משימה חדשה + Enter" style="width:100%"></div>' +
@@ -453,7 +459,7 @@ function saveEditor(form) {
       durationMin: Math.max(5, +f.get('durationMin') || 30), deadline: f.get('deadline') || null, scheduledStart,
       status: t.status === 'done' || t.status === 'archived' ? t.status : scheduledStart ? 'scheduled' : (t.status === 'scheduled' ? 'backlog' : t.status),
       recurrence: freq ? { freq, interval: Math.max(1, +f.get('rint') || 1), mode: f.get('rmode') || 'due' } : null,
-      private: !!f.get('private'), reminder: f.get('reminder') === '' || f.get('reminder') == null ? null : +f.get('reminder'), notes: String(f.get('notes') || ''), subtasks: subs
+      private: !!f.get('private'), localOnly: !!f.get('localOnly'), reminder: f.get('reminder') === '' || f.get('reminder') == null ? null : +f.get('reminder'), notes: String(f.get('notes') || ''), subtasks: subs
     }));
   });
   if (sn) openEditor(id); else closeModal();
@@ -484,7 +490,7 @@ function palFill(q) {
 function palRun(i) { const it = palItems[i]; if (!it) return; closeModal(); it.run(); }
 function help() {
   const rows = [['Ctrl+K', 'פלטת פקודות וחיפוש'], ['N', 'משימה חדשה (שורת הוספה)'], ['/', 'חיפוש'], ['G ואז T/W/I/E/C/R/S', 'מעבר מסך'], ['↑ ↓ / J K', 'ניווט בין משימות'], ['Space', 'בוצע / לא בוצע'],
-    ['Enter / E', 'עריכה'], ['1–4', 'העברה לרבע'], ['[ ]', 'קיצור/הארכת משך ב-15 דק׳'], ['F', 'פוקוס על המשימה'], ['S', 'שיבוץ לשעה הפנויה הבאה היום'], ['U', 'ביטול שיבוץ'], ['Delete', 'ארכיון'], ['Ctrl+Z / Ctrl+Shift+Z', 'ביטול / שחזור'],
+    ['Enter / E', 'עריכה'], ['1–4', 'העברה לרבע'], ['[ ]', 'קיצור/הארכת משך ב-15 דק׳'], ['F', 'פוקוס על המשימה'], ['L', 'בלוק מקומי / מסונכרן לגוגל'], ['S', 'שיבוץ לשעה הפנויה הבאה היום'], ['U', 'ביטול שיבוץ'], ['Delete', 'ארכיון'], ['Ctrl+Z / Ctrl+Shift+Z', 'ביטול / שחזור'],
     ['Esc', 'סגירה'], [settings().hotkeys.quickAdd, 'הוספה מהירה מכל מקום (אפליקציה מותקנת)'], [settings().hotkeys.focus, 'פוקוס על הבלוק הנוכחי'], [settings().hotkeys.today, 'פתיחת היום']];
   openModal('<h2>קיצורי מקלדת</h2><table style="width:100%">' + rows.map(r => '<tr><td><span class="kbd">' + esc(r[0]) + '</span></td><td>' + esc(r[1]) + '</td></tr>').join('') + '</table>' +
     '<h3 style="margin-top:14px">תחביר הוספה מהירה</h3><p class="small">#רשימה · @תגית · !1–!4 רבע · היום/מחר/יום ב׳/20.12 · 14:00 · 30ד / 1.5ש / 45m · עד 20.12 (יעד) · כל יום / כל שבוע / כל 3 ימים · אחרי ביצוע</p><button data-act="close">סגירה</button>');
@@ -644,6 +650,8 @@ const Sync = {
     scheduleRender();
   },
   stateOf(taskId) {
+    const tk = S.tasks[taskId];
+    if (tk && tk.localOnly && tk.scheduledStart) return { i: '⌂', t: 'בלוק מקומי: מופיע רק באפליקציה, לא בגוגל' };
     if (!this.on()) return null;
     const m = S.syncmap[taskId];
     if (S.outbox[taskId]) return { i: '⟳', t: 'ממתין לסנכרון' + (S.outbox[taskId].lastErr ? ': ' + S.outbox[taskId].lastErr : '') };
@@ -651,7 +659,7 @@ const Sync = {
     return null;
   },
   desired(t) {
-    if (!t || !t.scheduledStart || t.status === 'archived') return null;
+    if (!t || !t.scheduledStart || t.status === 'archived' || t.localOnly) return null;
     const p = L.pushPayload(t, listName(t.listId), { reminderMin: reminderMin(t) });
     if (t.private) p.summary = 'עסוק';
     return p;
@@ -1021,6 +1029,7 @@ document.addEventListener('keydown', e => {
   if (code === 'BracketRight') return setDuration(id, (t.durationMin || 30) + 15);
   if (code === 'KeyF') return startFocus(id);
   if (code === 'KeyU') return unschedule(id);
+  if (code === 'KeyL') return toggleLocal(id);
   if (code === 'KeyS') { const s = nextFreeSlotAhead(S.view === 'day' && S.day > today() ? S.day : today(), t.durationMin || 30); return s ? schedule(id, s) : toast('אין חלון פנוי בשבוע הקרוב'); }
   if (k === 'Delete' || k === 'Backspace') return archive(id);
 });

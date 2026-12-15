@@ -5,7 +5,7 @@
 | Title | Mesima |
 | Slug | `3f92acb8-09cf-4007-890e-7a02b9e6fb18` |
 | Link | https://claude.ai/artifact/8rKGfXimnn9h6NeA4T1JGF |
-| Current version | `1797339204-b426` (alpha 0.2) |
+| Current version | `1797347598-5887` (alpha 0.2.1) |
 | Runtime contract | 0.2.110 |
 | Files | `index.html`, `style.css`, `logic.js`, `app.js`, `selftest.js` |
 | Declared capabilities | `db {}`, `user {}`, `ui {claims:"all"}`, `desktop {}`, `mcp` → Google Calendar: `list_calendars`, `list_events`, `create_event`, `update_event`, `delete_event` |

@@ -154,3 +154,4 @@ h3{font-size:15px;margin:0 0 8px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 .newr:not(:has(select[name=period] option[value=days]:checked)) .every{display:none}
 .wcol h4 a{color:inherit;text-decoration:none}.wcol h4 a:hover{text-decoration:underline}
+.blk.tk.local{border-style:dashed;background:color-mix(in srgb,var(--c,var(--q4)) 10%,var(--panel))}
